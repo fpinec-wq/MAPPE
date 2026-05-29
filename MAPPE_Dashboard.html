@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard MAPPE — UGM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f3;color:#1a1a18;font-size:14px;line-height:1.5}
+.header{background:#fff;border-bottom:1px solid #e0dfd8;padding:1rem 1.5rem;position:sticky;top:0;z-index:100}
+.header h1{font-size:17px;font-weight:600;margin-bottom:2px}
+.header .sub{font-size:12px;color:#888780}
+.main{padding:1.25rem 1.5rem;max-width:1200px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.kpi{background:#fff;border:1px solid #e0dfd8;border-radius:8px;padding:.875rem 1rem}
+.kpi .lb{font-size:11px;color:#888780;margin-bottom:3px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.kpi .vl{font-size:24px;font-weight:600}
+.ok{color:#0F6E56}.warn{color:#854F0B}.bad{color:#A32D2D}.neu{color:#1a1a18}
+.card{background:#fff;border:1px solid #e0dfd8;border-radius:10px;padding:1rem 1.25rem;margin-bottom:12px}
+.card-title{font-size:13px;font-weight:600;margin-bottom:12px;color:#444}
+.filters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.fi{display:flex;flex-direction:column;gap:3px}
+.fi label{font-size:10px;color:#888780;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.fi select{font-size:12px;padding:6px 8px;border:1px solid #d3d1c7;border-radius:6px;background:#fff;color:#1a1a18}
+.fi select:focus{outline:2px solid #378ADD;border-color:#378ADD}
+.legend{display:flex;gap:16px;font-size:11px;color:#888780;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center}
+.legend span{display:flex;align-items:center;gap:4px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.ok{background:#1D9E75}.dot.warn{background:#EF9F27}.dot.bad{background:#E24B4A}
+.sec{font-size:12px;font-weight:600;color:#888780;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.main-chart-wrap{position:relative;width:100%;height:300px;margin-bottom:1.25rem}
+.prog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.prog{background:#fff;border:1px solid #e0dfd8;border-radius:10px;padding:.875rem 1rem;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.prog:hover{border-color:#b4b2a9;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.prog.exp{border-color:#888780}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.pn{font-size:13px;font-weight:600;color:#1a1a18;line-height:1.3}
+.pm{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.pi{font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid #e0dfd8;color:#888780;background:#f5f5f3}
+.pi.m{color:#185FA5;border-color:#B5D4F4;background:#E6F1FB}
+.bge{font-size:10px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;flex-shrink:0}
+.bge.ok{background:#E1F5EE;color:#0F6E56}.bge.warn{background:#FAEEDA;color:#854F0B}.bge.bad{background:#FCEBEB;color:#A32D2D}
+.bb{background:#e0dfd8;border-radius:4px;height:5px;overflow:hidden;margin-bottom:5px}
+.bf{height:100%;border-radius:4px;transition:width .3s}
+.bf.ok{background:#1D9E75}.bf.warn{background:#EF9F27}.bf.bad{background:#E24B4A}
+.bi{display:flex;justify-content:space-between;font-size:11px;color:#888780}
+.bi .pct{font-weight:600;color:#1a1a18}
+.det{margin-top:10px;border-top:1px solid #e0dfd8;padding-top:10px;display:none}
+.det.open{display:block}
+.dl{font-size:10px;font-weight:600;color:#888780;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.det-wrap{position:relative;width:100%}
+.chevron{font-size:11px;color:#888780;margin-left:3px}
+.empty{text-align:center;padding:3rem;color:#888780}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(2,1fr)}.prog-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Dashboard MAPPE</h1>
+  <div class="sub">Monitoreo del Alcance Progresivo del Perfil de Egreso &nbsp;·&nbsp; <span id="ts"></span></div>
+</div>
+<div class="main">
+  <div class="kpis" id="kp"></div>
+
+  <div class="card">
+    <div class="card-title">Filtros</div>
+    <div class="filters">
+      <div class="fi"><label>Carrera</label><select id="fC"><option value="">Todas las carreras</option></select></div>
+      <div class="fi"><label>Período</label><select id="fP"><option value="">Todos los períodos</option></select></div>
+      <div class="fi"><label>Estado</label><select id="fE"><option value="">Todos</option><option value="ok">Cumple ≥70%</option><option value="bad">No cumple &lt;70%</option></select></div>
+      <div class="fi"><label>Etapa</label><select id="fEt"><option value="">Todas las etapas</option></select></div>
+      <div class="fi"><label>Dimensión del desempeño</label><select id="fD"><option value="">Todas las dimensiones</option></select></div>
+      <div class="fi"><label>Área de monitoreo</label><select id="fA"><option value="">Todas las áreas</option></select></div>
+    </div>
+  </div>
+
+  <div style="margin-bottom:10px"></div>
+
+  <div class="legend">
+    <span><span class="dot ok"></span>Cumple ≥70%</span>
+    <span><span class="dot warn"></span>Cercano 60–69%</span>
+    <span><span class="dot bad"></span>No cumple &lt;60%</span>
+    <span style="margin-left:4px">· — — umbral 70%</span>
+  </div>
+
+  <div class="sec">Cobertura por programa</div>
+  <div class="main-chart-wrap"><canvas id="mc" role="img" aria-label="Gráfico cobertura MAPPE">Cobertura MAPPE.</canvas></div>
+
+  <div class="sec" id="ct">Detalle por programa</div>
+  <div class="prog-grid" id="gr"></div>
+  <div class="empty" id="em" style="display:none">Sin programas para los filtros seleccionados.</div>
+</div>
+
+<script>
+const D=[{"cod":"AQLASG1","carrera":"ARQUITECTURA","periodo":"Trimestral","mencion":"","total":21,"cubiertos":20,"porcentaje":95.2,"cumple":true,"asignaturas":[{"nombre":"Taller de desempeños","n":20,"p":95.2,"etapa":"Avanzado","ar":["Vinculación con el Medio","Formación identitaria"]},{"nombre":"Seminario de investigación proyectual","n":10,"p":47.6,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Taller de arquitectura V programa complejo","n":9,"p":42.9,"etapa":"Intermedio","ar":["Ruta de la Investigación","Disciplinar y Profesional","Formación identitaria"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Disciplinar y Profesional","Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"ARQTSG1","carrera":"ARQUITECTURA","periodo":"Semestral","mencion":"","total":21,"cubiertos":9,"porcentaje":42.9,"cumple":false,"asignaturas":[{"nombre":"Taller de arquitectura 5","n":9,"p":42.9,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Intermedio"],"dim":["Formación Identitaria","Investigación"],"ar":["Ruta de la Investigación"]},{"cod":"DISASG1","carrera":"DISEÑO EN ANIMACIÓN DIGITAL","periodo":"Semestral","mencion":"","total":23,"cubiertos":21,"porcentaje":91.3,"cumple":true,"asignaturas":[{"nombre":"Taller de proyecto de animación III","n":20,"p":87.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Taller de proyecto de animación I","n":17,"p":73.9,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Metodología de la investigación","n":11,"p":47.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Tendencias y vanguardias","n":8,"p":34.8,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Inglés","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"DISISG1","carrera":"DISEÑO EN INTERACCIÓN DIGITAL","periodo":"Semestral","mencion":"","total":23,"cubiertos":22,"porcentaje":95.7,"cumple":true,"asignaturas":[{"nombre":"Taller de diseño y producción de interacción III","n":21,"p":91.3,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Taller de diseño y producción de interacción I","n":19,"p":82.6,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Metodología de la investigación","n":11,"p":47.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Metodología de la investigación","n":11,"p":47.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Tendencias y vanguardias","n":6,"p":26.1,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Inglés","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"DISMSG1","carrera":"DISEÑO EN MARKETING DIGITAL","periodo":"Semestral","mencion":"","total":21,"cubiertos":18,"porcentaje":85.7,"cumple":true,"asignaturas":[{"nombre":"Taller de marketing digital III","n":18,"p":85.7,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Taller de marketing digital I","n":16,"p":76.2,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Tendencias y vanguardias","n":8,"p":38.1,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Metodología de la investigación","n":7,"p":33.3,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Metodología de la investigación","n":7,"p":33.3,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Inglés","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"DISVSG1","carrera":"DISEÑO EN VIDEO JUEGOS","periodo":"Semestral","mencion":"","total":21,"cubiertos":18,"porcentaje":85.7,"cumple":true,"asignaturas":[{"nombre":"Taller de videojuegos III","n":17,"p":81.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Taller de videojuegos I","n":15,"p":71.4,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Metodología de la investigación","n":9,"p":42.9,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Metodología de la investigación","n":9,"p":42.9,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Tendencias y vanguardias","n":4,"p":19.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Inglés","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"IAEOSG1","carrera":"INGENIERIA EN ADMINISTRACION DE EMPRESAS","periodo":"Trimestral","mencion":"Finanzas","total":20,"cubiertos":17,"porcentaje":85.0,"cumple":true,"asignaturas":[{"nombre":"Finanzas avanzadas II","n":16,"p":80.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Introducción a gestión de operaciones y logística","n":8,"p":40.0,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Métodos cuantitativos","n":4,"p":20.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"IAEOSG1","carrera":"INGENIERIA EN ADMINISTRACION DE EMPRESAS","periodo":"Trimestral","mencion":"Marketing","total":20,"cubiertos":17,"porcentaje":85.0,"cumple":true,"asignaturas":[{"nombre":"Investigación de mercados tradicional y digital","n":16,"p":80.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Introducción a gestión de operaciones y logística","n":8,"p":40.0,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Métodos cuantitativos","n":4,"p":20.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"IAEOSG1","carrera":"INGENIERIA EN ADMINISTRACION DE EMPRESAS","periodo":"Trimestral","mencion":"Personas","total":20,"cubiertos":17,"porcentaje":85.0,"cumple":true,"asignaturas":[{"nombre":"Gestión de personas II","n":15,"p":75.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Introducción a gestión de operaciones y logística","n":8,"p":40.0,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Métodos cuantitativos","n":4,"p":20.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"ICAOSG1","carrera":"INGENIERIA COMERCIAL","periodo":"Trimestral","mencion":"","total":16,"cubiertos":13,"porcentaje":81.2,"cumple":true,"asignaturas":[{"nombre":"Proyecto de empresas","n":13,"p":81.2,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Finanzas","n":7,"p":43.8,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Marketing avanzado","n":5,"p":31.2,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Inferencia estadística","n":4,"p":25.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Marketing estratégico","n":3,"p":18.8,"etapa":"Intermedio","ar":["Vinculación con el Medio"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"ICIFSG1","carrera":"INGENIERÍA CIVIL EN INFORMÁTICA","periodo":"Semestral","mencion":"","total":15,"cubiertos":7,"porcentaje":46.7,"cumple":false,"asignaturas":[{"nombre":"Redes de datos y sistemas distribuidos","n":4,"p":26.7,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Formulación y evaluación de proyectos","n":3,"p":20.0,"etapa":"Avanzado","ar":["Ruta de la Investigación","Formación identitaria"]}],"et":["Avanzado"],"dim":["Formación Identitaria","Investigación"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"ICILSG1","carrera":"INGENIERIA EN COMPUTACION E INFORMATICA","periodo":"Trimestral","mencion":"Ciberseguridad","total":10,"cubiertos":8,"porcentaje":80.0,"cumple":true,"asignaturas":[{"nombre":"Base de datos","n":4,"p":40.0,"etapa":"Intermedio","ar":["Formación identitaria","Vinculación con el Medio"]},{"nombre":"Seguridad y auditoría informática","n":4,"p":40.0,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Seguridad de redes","n":3,"p":30.0,"etapa":"Sin identificar","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio","Sin identificar"],"dim":["Formación Identitaria"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"ICILSG1","carrera":"INGENIERIA EN COMPUTACION E INFORMATICA","periodo":"Trimestral","mencion":"Gestión de Proyecto PMO","total":4,"cubiertos":4,"porcentaje":100.0,"cumple":true,"asignaturas":[{"nombre":"Gestion del riesgo","n":4,"p":100.0,"etapa":"Avanzado","ar":["Formación identitaria"]}],"et":["Avanzado"],"dim":["Formación Identitaria"],"ar":["Formación identitaria"]},{"cod":"ICILSG1","carrera":"INGENIERIA EN COMPUTACION E INFORMATICA","periodo":"Trimestral","mencion":"Redes","total":13,"cubiertos":11,"porcentaje":84.6,"cumple":true,"asignaturas":[{"nombre":"Infraestructura de redes","n":4,"p":30.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Base de datos","n":4,"p":30.8,"etapa":"Intermedio","ar":["Formación identitaria","Vinculación con el Medio"]},{"nombre":"Diseño y administracion de soluciones de infraestructura","n":3,"p":23.1,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Seguridad y auditoría informática","n":3,"p":23.1,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Evaluacion y gestion de proyectos tics","n":3,"p":23.1,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Seguridad de redes","n":3,"p":23.1,"etapa":"Sin identificar","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio","Sin identificar"],"dim":["Formación Identitaria","Investigación"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"ICINSG1","carrera":"INGENIERIA CIVIL INDUSTRIAL","periodo":"Semestral","mencion":"","total":13,"cubiertos":8,"porcentaje":61.5,"cumple":false,"asignaturas":[{"nombre":"Simulación","n":3,"p":23.1,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Gestión energetica","n":3,"p":23.1,"etapa":"Avanzado","ar":["Disciplinar y Profesional"]},{"nombre":"Formulación y evaluación de proyectos","n":3,"p":23.1,"etapa":"Avanzado","ar":["Ruta de la Investigación","Formación identitaria"]}],"et":["Avanzado"],"dim":["Investigación"],"ar":["Disciplinar y Profesional","Formación identitaria","Ruta de la Investigación"]},{"cod":"ICNOSG1","carrera":"INGENIERIA CIVIL INDUSTRIAL","periodo":"Trimestral","mencion":"","total":13,"cubiertos":9,"porcentaje":69.2,"cumple":false,"asignaturas":[{"nombre":"Sistemas de información","n":3,"p":23.1,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Administración de proyectos tecnológicos","n":3,"p":23.1,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Taller de creatividad de innovación","n":3,"p":23.1,"etapa":"Intermedio","ar":["Vinculación con el Medio"]},{"nombre":"Simulación","n":3,"p":23.1,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Formulación y evaluación de proyectos","n":3,"p":23.1,"etapa":"Avanzado","ar":["Ruta de la Investigación","Formación identitaria"]}],"et":["Avanzado","Intermedio"],"dim":["Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"ICOMSG1","carrera":"INGENIERIA COMERCIAL","periodo":"Semestral","mencion":"","total":16,"cubiertos":7,"porcentaje":43.8,"cumple":false,"asignaturas":[{"nombre":"Metodología de la investigación","n":5,"p":31.2,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Marketing estratégico (español o ingles)","n":3,"p":18.8,"etapa":"Intermedio","ar":["Vinculación con el Medio"]}],"et":["Intermedio"],"dim":["Investigación","VcM"],"ar":["Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"INCTSG1","carrera":"INGENIERIA EN COMPUTACION E INFORMATICA","periodo":"Trimestral","mencion":"Gestión de Proyecto PMO","total":4,"cubiertos":4,"porcentaje":100.0,"cumple":true,"asignaturas":[{"nombre":"Gestion del riesgo","n":4,"p":100.0,"etapa":"Avanzado","ar":["Formación identitaria"]}],"et":["Avanzado"],"dim":["Formación Identitaria"],"ar":["Formación identitaria"]},{"cod":"INDOSG1","carrera":"INGENIERIA INDUSTRIAL","periodo":"Trimestral","mencion":"","total":12,"cubiertos":6,"porcentaje":50.0,"cumple":false,"asignaturas":[{"nombre":"Sistemas de informacion","n":3,"p":25.0,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Gestion de empresas","n":3,"p":25.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"GESTIÓN DE LA CADENA DE SUMINISTROS II","n":3,"p":25.0,"etapa":"Intermedio","ar":["Disciplinar y Profesional"]},{"nombre":"Taller de emprendimiento y negociacion","n":3,"p":25.0,"etapa":"Sin identificar","ar":["Vinculación con el Medio"]}],"et":["Intermedio","Sin identificar"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Disciplinar y Profesional","Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"LFILSG1","carrera":"LICENCIATURA EN FILOSOFIA","periodo":"Semestral","mencion":"","total":22,"cubiertos":20,"porcentaje":90.9,"cumple":true,"asignaturas":[{"nombre":"Metafísica II","n":12,"p":54.5,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Análisis de textos modernos y contemporáneos","n":12,"p":54.5,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Análisis de textos antiguos","n":8,"p":36.4,"etapa":"Sin identificar","ar":["Ruta de la Investigación"]},{"nombre":"Análisis de textos medievales","n":8,"p":36.4,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Historia del arte y estética","n":8,"p":36.4,"etapa":"Intermedio","ar":["Disciplinar y Profesional"]}],"et":["Avanzado","Intermedio","Sin identificar"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Disciplinar y Profesional","Formación identitaria","Ruta de la Investigación"]},{"cod":"LHISSG1","carrera":"LICENCIATURA EN HISTORIA","periodo":"Semestral","mencion":"","total":21,"cubiertos":16,"porcentaje":76.2,"cumple":true,"asignaturas":[{"nombre":"Historia de Chile II: De la República Parlamentaria al término de la Concertación","n":10,"p":47.6,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Historiografía y metodología de la investigación histórica","n":8,"p":38.1,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"LLIOSG1","carrera":"LICENCIATURA EN LITERATURA","periodo":"Semestral","mencion":"","total":17,"cubiertos":6,"porcentaje":35.3,"cumple":false,"asignaturas":[{"nombre":"Pensamiento, crítica y ensayo latinoamericano","n":6,"p":35.3,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Ruta de la Investigación"]},{"cod":"PRILSG1","carrera":"PERIODISMO","periodo":"Trimestral","mencion":"","total":16,"cubiertos":12,"porcentaje":75.0,"cumple":true,"asignaturas":[{"nombre":"Taller de redacción y género periodístico","n":8,"p":50.0,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Taller de Reportaje de Investigación","n":8,"p":50.0,"etapa":"Sin identificar","ar":["Vinculación con el Medio"]},{"nombre":"Taller de periodismo avanzado","n":8,"p":50.0,"etapa":"Avanzado","ar":["Ruta de la Investigación","Formación identitaria"]},{"nombre":"Metodología de la investigación social","n":4,"p":25.0,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio","Sin identificar"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"PRIOSG1","carrera":"PERIODISMO","periodo":"Semestral","mencion":"","total":16,"cubiertos":12,"porcentaje":75.0,"cumple":true,"asignaturas":[{"nombre":"Géneros periodísticos","n":8,"p":50.0,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Taller de periodismo avanzado","n":8,"p":50.0,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación"]},{"cod":"PSICSG1","carrera":"PSICOLOGÍA","periodo":"Semestral","mencion":"","total":18,"cubiertos":15,"porcentaje":83.3,"cumple":true,"asignaturas":[{"nombre":"Taller de Integración II","n":8,"p":44.4,"etapa":"Avanzado","ar":["Vinculación con el Medio"]},{"nombre":"Metodología de la investigación","n":6,"p":33.3,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Taller de integración I","n":6,"p":33.3,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Psicodiagnóstico infanto-juvenil","n":6,"p":33.3,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Intervención en contextos organizacionales","n":5,"p":27.8,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Seminario de investigación I","n":5,"p":27.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"PSIOSG1","carrera":"PSICOLOGÍA","periodo":"Trimestral","mencion":"","total":18,"cubiertos":15,"porcentaje":83.3,"cumple":true,"asignaturas":[{"nombre":"Taller de Integración II","n":8,"p":44.4,"etapa":"Avanzado","ar":["Vinculación con el Medio"]},{"nombre":"Métodos de investigación","n":6,"p":33.3,"etapa":"Intermedio","ar":["Ruta de la Investigación"]},{"nombre":"Taller de integración I","n":6,"p":33.3,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Psicodiagnóstico infanto-juvenil","n":6,"p":33.3,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Intervención en contextos organizacionales","n":6,"p":33.3,"etapa":"Avanzado","ar":["Formación identitaria"]},{"nombre":"Seminario de investigación I","n":5,"p":27.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"PSITSG1","carrera":"PSICOLOGÍA","periodo":"Trimestral","mencion":"","total":18,"cubiertos":11,"porcentaje":61.1,"cumple":false,"asignaturas":[{"nombre":"Taller de Integración II","n":8,"p":44.4,"etapa":"Avanzado","ar":["Vinculación con el Medio"]},{"nombre":"Seminario de investigación I","n":5,"p":27.8,"etapa":"Avanzado","ar":["Ruta de la Investigación"]},{"nombre":"Intervención en contextos organizacionales","n":4,"p":22.2,"etapa":"Intermedio","ar":["Formación identitaria"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]},{"cod":"TRSTSG1","carrera":"TRABAJO SOCIAL","periodo":"Trimestral","mencion":"","total":14,"cubiertos":11,"porcentaje":78.6,"cumple":true,"asignaturas":[{"nombre":"Seminario de grado II","n":8,"p":57.1,"etapa":"Avanzado","ar":["Ruta de la Investigación","Formación identitaria"]},{"nombre":"Taller aplicado de trabajo social  con comunidades","n":6,"p":42.9,"etapa":"Avanzado","ar":["Vinculación con el Medio"]},{"nombre":"Métodos y técnicas de intervención en trabajo social","n":4,"p":28.6,"etapa":"Intermedio","ar":["Formación identitaria"]},{"nombre":"Lógica de investigación social","n":3,"p":21.4,"etapa":"Intermedio","ar":["Ruta de la Investigación"]}],"et":["Avanzado","Intermedio"],"dim":["Formación Identitaria","Investigación","VcM"],"ar":["Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"]}];
+
+const CARRERAS=[...new Set(D.map(d=>d.carrera))].sort();
+const PERIODOS=[...new Set(D.map(d=>d.periodo))].sort();
+const ETAPAS=["Avanzado","Intermedio","Sin identificar"];
+const DIMS=["Formación Identitaria","Inglés","Investigación","VcM"];
+const AREAS=["Disciplinar y Profesional","Formación identitaria","Ruta de la Investigación","Vinculación con el Medio"];
+
+function pop(id,arr){const s=document.getElementById(id);arr.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o);});}
+pop('fC',CARRERAS);pop('fP',PERIODOS);pop('fEt',ETAPAS);pop('fD',DIMS);pop('fA',AREAS);
+
+function st(p){return p>=70?'ok':p>=60?'warn':'bad'}
+function sl(p){return p>=70?'Cumple':p>=60?'Cercano':'No cumple'}
+function cc(s){return s==='ok'?'#1D9E75':s==='warn'?'#EF9F27':'#E24B4A'}
+
+let mc=null,dcs={};
+
+function getF(){
+  const fc=document.getElementById('fC').value,fp=document.getElementById('fP').value,
+    fe=document.getElementById('fE').value,fet=document.getElementById('fEt').value,
+    fd=document.getElementById('fD').value,fa=document.getElementById('fA').value;
+  return D.filter(d=>{
+    if(fc&&d.carrera!==fc)return false;
+    if(fp&&d.periodo!==fp)return false;
+    if(fe==='ok'&&!d.cumple)return false;
+    if(fe==='bad'&&d.cumple)return false;
+    if(fet&&!(d.et||[]).includes(fet))return false;
+    if(fd&&!(d.dim||[]).includes(fd))return false;
+    if(fa&&!(d.ar||[]).includes(fa))return false;
+    return true;
+  });
+}
+
+function render(){
+  Object.values(dcs).forEach(c=>c.destroy());dcs={};
+  const f=getF().sort((a,b)=>b.porcentaje-a.porcentaje);
+  const tot=f.length,c=f.filter(d=>d.cumple).length,avg=tot?Math.round(f.reduce((s,d)=>s+d.porcentaje,0)/tot):0;
+
+  document.getElementById('kp').innerHTML=`
+    <div class="kpi"><div class="lb">Programas</div><div class="vl neu">${tot}</div></div>
+    <div class="kpi"><div class="lb">Cumplen ≥70%</div><div class="vl ok">${c}</div></div>
+    <div class="kpi"><div class="lb">No cumplen</div><div class="vl bad">${tot-c}</div></div>
+    <div class="kpi"><div class="lb">Cobertura promedio</div><div class="vl ${st(avg)}">${avg}%</div></div>`;
+
+  if(mc){mc.destroy();mc=null;}
+  if(f.length){
+    mc=new Chart(document.getElementById('mc'),{type:'bar',
+      data:{labels:f.map(d=>d.mencion?`${d.carrera.split(' ').slice(0,3).join(' ')} (${d.mencion})`:d.carrera.split(' ').slice(0,3).join(' ')),
+        datasets:[{data:f.map(d=>d.porcentaje),backgroundColor:f.map(d=>cc(st(d.porcentaje))),borderRadius:3,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw.toFixed(1)}% · ${f[ctx.dataIndex].cubiertos}/${f[ctx.dataIndex].total} desempeños`}}},
+        scales:{
+          x:{ticks:{font:{size:9},maxRotation:55,autoSkip:false,color:'#888780'},grid:{display:false}},
+          y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:11},color:'#888780'},
+            afterDraw(chart){const ctx=chart.ctx,px=chart.scales.y.getPixelForValue(70),l=chart.chartArea.left,r=chart.chartArea.right;
+              ctx.save();ctx.strokeStyle='rgba(0,0,0,0.35)';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(l,px);ctx.lineTo(r,px);ctx.stroke();
+              ctx.setLineDash([]);ctx.fillStyle='rgba(0,0,0,0.45)';ctx.font='10px sans-serif';ctx.fillText('70%',r+4,px+4);ctx.restore();}}
+        }
+      }
+    });
+  }
+
+  document.getElementById('ct').textContent=`Detalle por programa (${f.length} programa${f.length!==1?'s':''} · clic para ver cobertura por asignatura)`;
+
+  const gr=document.getElementById('gr'),em=document.getElementById('em');
+  if(!f.length){gr.innerHTML='';em.style.display='';return;}
+  em.style.display='none';
+
+  gr.innerHTML=f.map(d=>{
+    const s=st(d.porcentaje),mc2=d.mencion?`<span class="pi m">${d.mencion}</span>`:'';
+    const hpx=Math.max(100,d.asignaturas.length*36+40);
+    return `<div class="prog" id="cd-${d.cod}" onclick="tog('${d.cod}',${d.total})">
+      <div class="ph"><div class="pn">${d.carrera}</div><span class="bge ${s}">${sl(d.porcentaje)}</span></div>
+      <div class="pm"><span class="pi">${d.periodo}</span>${mc2}<span class="pi" style="font-family:monospace">${d.cod}</span></div>
+      <div class="bb"><div class="bf ${s}" style="width:${Math.min(d.porcentaje,100)}%"></div></div>
+      <div class="bi"><span>${d.cubiertos} de ${d.total} desempeños cubiertos</span><span class="pct">${d.porcentaje.toFixed(1)}% <span class="chevron" id="cv-${d.cod}">▾</span></span></div>
+      <div class="det" id="dt-${d.cod}">
+        <div class="dl">Desempeños cubiertos por asignatura clave</div>
+        <div class="det-wrap" style="height:${hpx}px;position:relative">
+          <canvas id="dc-${d.cod}" role="img" aria-label="Cobertura por asignatura en ${d.carrera}">Cobertura por asignatura.</canvas>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function tog(cod,total){
+  const dt=document.getElementById('dt-'+cod),cv=document.getElementById('cv-'+cod),cd=document.getElementById('cd-'+cod);
+  if(!dt)return;
+  const open=dt.classList.contains('open');
+  dt.classList.toggle('open',!open);if(cv)cv.textContent=open?'▾':'▴';cd.classList.toggle('exp',!open);
+  if(!open&&!dcs[cod]){
+    const prog=D.find(d=>d.cod===cod);if(!prog)return;
+    const as=[...prog.asignaturas].sort((a,b)=>b.n-a.n);
+    dcs[cod]=new Chart(document.getElementById('dc-'+cod),{type:'bar',
+      data:{labels:as.map(a=>a.nombre),
+        datasets:[{data:as.map(a=>a.n),backgroundColor:as.map(a=>cc(st(a.p))),borderRadius:2,borderWidth:0}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw} de ${total} (${as[ctx.dataIndex].p.toFixed(1)}%) · Etapa: ${as[ctx.dataIndex].etapa}`}}},
+        scales:{
+          x:{min:0,max:total,ticks:{stepSize:1,font:{size:10},color:'#888780'},
+            afterDraw(chart){const ctx=chart.ctx,px=chart.scales.x.getPixelForValue(total*0.7),t=chart.chartArea.top,b=chart.chartArea.bottom;
+              ctx.save();ctx.strokeStyle='rgba(0,0,0,0.3)';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(px,t);ctx.lineTo(px,b);ctx.stroke();ctx.restore();}},
+          y:{ticks:{font:{size:10},color:'#444'},grid:{display:false}}
+        }
+      }
+    });
+  }else if(open&&dcs[cod]){dcs[cod].destroy();delete dcs[cod];}
+}
+
+['fC','fP','fE','fEt','fD','fA'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+render();
+document.getElementById('ts').textContent='UGM · Período 2025 · '+D.length+' programas';
+</script>
+</body>
+</html>
